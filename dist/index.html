@@ -152,7 +152,13 @@
   .result-title { font: 750 .875rem system-ui, sans-serif; letter-spacing: .11em; text-transform: uppercase; color: var(--purple); }
   .age { display: block; font-size: clamp(5rem, 13vw, 9rem); line-height: .88; color: var(--purple); margin-top: .7rem; }
   .years { display: block; margin-top: .55rem; font-size: 1.75rem; }
-  details { margin-top: 1.3rem; color: var(--muted); }
+  .result-details {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: 1rem;
+    margin-top: 1.3rem;
+    color: var(--muted);
+  }
   summary { color: var(--purple); cursor: pointer; font-weight: 650; }
   details p { margin-top: .5rem; line-height: 1.45; }
   @media (max-width: 42rem) {
@@ -198,10 +204,16 @@
         <p class="description" id="brag"></p>
         <div class="actions"><button id="again" type="button">Play again</button></div>
         <button class="quiet" id="revise" type="button">Revise last answer</button>
-        <details id="secret">
-          <summary>How did the toad know?</summary>
-          <p>The toad starts at 32 and doubles until it finds an age you haven’t reached. Then it cuts the remaining possibilities in half with each question. The hat is mostly for show.</p>
-        </details>
+        <div class="result-details">
+          <details id="secret">
+            <summary>How did the toad know?</summary>
+            <p>The toad starts at 32 and doubles until it finds an age you haven’t reached. Then it cuts the remaining possibilities in half with each question. The hat is mostly for show.</p>
+          </details>
+          <details id="wrong">
+            <summary>Got it wrong?</summary>
+            <p>You must have made a mistake on one of the questions. The toad doesn’t make mistakes.</p>
+          </details>
+        </div>
       </section>
     </div>
   </div>
@@ -310,6 +322,7 @@
       document.getElementById('years').textContent = round.low === 1 ? 'year old' : 'years old';
       document.getElementById('brag').textContent = `I did it in just ${rounds.length - 1} questions. Hold your applause.`;
       document.getElementById('secret').open = false;
+      document.getElementById('wrong').open = false;
       document.getElementById('verdict').focus();
       return;
     }

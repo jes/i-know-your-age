@@ -102,6 +102,20 @@
     text-transform: uppercase;
     margin-bottom: 1rem;
   }
+  .search-progress {
+    appearance: none;
+    display: block;
+    width: 100%;
+    height: .65rem;
+    margin: 0 0 1.2rem;
+    overflow: hidden;
+    border: 1px solid var(--purple);
+    border-radius: 1rem;
+    background: #f1e7f8;
+  }
+  .search-progress::-webkit-progress-bar { background: #f1e7f8; }
+  .search-progress::-webkit-progress-value { background: var(--purple); }
+  .search-progress::-moz-progress-bar { background: var(--purple); }
   .description { margin-top: 1.25rem; line-height: 1.55; color: var(--muted); max-width: 31ch; }
   .actions { display: flex; flex-wrap: wrap; gap: .8rem; margin-top: 1.6rem; }
   button {
@@ -167,6 +181,7 @@
       </section>
       <section id="quiz" hidden>
         <p class="tag" id="progress"></p>
+        <progress class="search-progress" id="search-progress" aria-label="Estimated progress" max="1" value="0"></progress>
         <h2 class="question" id="question" tabindex="-1" aria-describedby="progress"></h2>
         <div class="actions answers">
           <button id="yes" type="button">Yes</button>
@@ -175,11 +190,12 @@
         <button class="quiet" id="back" type="button">Go back</button>
       </section>
       <section id="result" hidden>
-        <h2 id="verdict" tabindex="-1">
+        <h2 id="verdict" tabindex="-1" aria-describedby="brag">
           <span class="result-title">The toad says you are</span>
           <span class="age" id="age"></span>
           <span class="years" id="years"></span>
         </h2>
+        <p class="description" id="brag"></p>
         <div class="actions"><button id="again" type="button">Play again</button></div>
         <button class="quiet" id="revise" type="button">Revise last answer</button>
         <details id="secret">
@@ -197,6 +213,7 @@
   const result = document.getElementById('result');
   const question = document.getElementById('question');
   const progress = document.getElementById('progress');
+  const searchProgress = document.getElementById('search-progress');
   const dateFormat = new Intl.DateTimeFormat('en-GB', {
     day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'
   });
@@ -234,12 +251,19 @@
     const cutoffText = dateFormat.format(cutoff);
     const nextDay = new Date(cutoff.getTime());
     nextDay.setUTCDate(nextDay.getUTCDate() + 1);
+    const nextDayText = dateFormat.format(nextDay);
 
     const options = [
       { style: 'born', text: `Were you already born by the end of ${cutoffText}?`, yesIsOlder: true },
       { style: 'after', text: `Is your date of birth after ${cutoffText}?`, yesIsOlder: false },
       { style: 'calendar', text: `If a calendar stopped on ${cutoffText}, would it miss your birth entirely?`, yesIsOlder: false },
-      { style: 'before', text: `Did your first day on Earth come before ${dateFormat.format(nextDay)}?`, yesIsOlder: true }
+      { style: 'before', text: `Did your first day on Earth come before ${nextDayText}?`, yesIsOlder: true },
+      { style: 'moon', text: `The moon keeps a guest book. Had you arrived on Earth by the end of ${cutoffText}?`, yesIsOlder: true },
+      { style: 'archives', text: `The Toad Archives file births by date. Would yours go in the drawer marked “${nextDayText} or later”?`, yesIsOlder: false },
+      { style: 'timeMachine', text: `If my time machine rewound to ${nextDayText}, would your birth date be in the past?`, yesIsOlder: true },
+      { style: 'goblin', text: `A goblin mails a postcard on ${cutoffText}. Is the postmark earlier than your date of birth?`, yesIsOlder: false },
+      { style: 'museum', text: `The Museum of You opens with a plaque showing your date of birth. Is the date on it before ${nextDayText}?`, yesIsOlder: true },
+      { style: 'prophecy', text: `On ${cutoffText}, the toad prophesied your birth. Was the date of your birth still in the future?`, yesIsOlder: false }
     ];
 
     const birthdays = [1, 5, 10, 13, 16, 18, 21, 25, 30, 40, 50];
@@ -250,9 +274,16 @@
     if (!nearLeapDay && milestones.length) {
       const age = shuffled(milestones)[0];
       const date = dateFormat.format(shiftYear(cutoff, age));
+      const birthday = ordinal(age);
       options.push(
         { style: 'birthday', text: `Had you turned ${age} by the end of ${date}?`, yesIsOlder: true },
-        { style: 'candles', text: `After ${date}, was your ${ordinal(age)} birthday still to come?`, yesIsOlder: false }
+        { style: 'candles', text: `After ${date}, was your ${birthday} birthday still to come?`, yesIsOlder: false },
+        { style: 'cake', text: `A cake has “Happy ${birthday} Birthday” iced on it. Had that birthday already happened by the end of ${date}?`, yesIsOlder: true },
+        { style: 'raven', text: `A raven delivers a birthday card on ${date}. Does it arrive before the date of your ${birthday} birthday?`, yesIsOlder: false },
+        { style: 'diary', text: `Your future self wrote “I turned ${age}” in a diary on the day it happened. Is that entry dated ${date} or earlier?`, yesIsOlder: true },
+        { style: 'bell', text: `The town bell rings on your ${birthday} birthday. Would it ring on a date later than ${date}?`, yesIsOlder: false },
+        { style: 'telescope', text: `The toad’s telescope can see birthdays up to and including ${date}. Can it see your ${birthday}?`, yesIsOlder: true },
+        { style: 'crystalBall', text: `The crystal ball shows only dates after ${date}. Would your ${birthday} birthday appear in it?`, yesIsOlder: false }
       );
     }
 
@@ -277,11 +308,18 @@
     if (finished) {
       document.getElementById('age').textContent = round.low;
       document.getElementById('years').textContent = round.low === 1 ? 'year old' : 'years old';
+      document.getElementById('brag').textContent = `I did it in just ${rounds.length - 1} questions. Hold your applause.`;
       document.getElementById('secret').open = false;
       document.getElementById('verdict').focus();
       return;
     }
 
+    const answered = rounds.length - 1;
+    // Before finding an upper bound, allow two questions to finish bracketing the age.
+    const remaining = round.high === null
+      ? Math.log2(round.pivot) + 2
+      : Math.ceil(Math.log2(round.high - round.low + 1));
+    searchProgress.value = answered / (answered + remaining);
     progress.textContent = `Question ${rounds.length}`;
     question.textContent = round.text;
     question.focus();
